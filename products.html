@@ -34,6 +34,15 @@ h1,h2,h3{margin:0;}
 .brand__logo{font-family:Pacifico,cursive;font-size:28px;}
 .nav-links a{ text-decoration:none; }
 .nav-actions{display:flex;align-items:center;gap:14px;}
+.hamburger{display:none;background:#ffffff22;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:8px 10px}
+@media(max-width:900px){
+  .nav-links{display:none !important;}
+  .nav-actions input{display:none;}
+  .hamburger{display:inline-flex;}
+}
+.mobile-menu{display:none;background:linear-gradient(180deg,#0ca26b,#0a8c5c);} 
+.mobile-menu.open{display:block}
+.mobile-menu a{display:block;color:#fff;padding:14px 20px;border-top:1px solid #ffffff22;text-decoration:none}
 .cart{position:relative;color:#0f172a;background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;cursor:pointer;}
 .cart__badge{position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-weight:700;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;border:2px solid #fff;}
 .category-bar{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap;}
@@ -51,6 +60,7 @@ footer .bottom{border-top:1px solid #ffffff22;padding:12px 0;text-align:center;c
 #productModal button.close-modal{position:absolute;top:12px;right:12px;font-size:22px;border:none;background:none;cursor:pointer;}
 #productModal .quantity{display:flex;align-items:center;gap:10px;margin:12px 0;}
 #productModal .quantity button{padding:4px 10px;border:none;background:#10b981;color:#fff;border-radius:6px;cursor:pointer;}
+@media(max-width:700px){#productModal .modal-content{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -66,12 +76,29 @@ footer .bottom{border-top:1px solid #ffffff22;padding:12px 0;text-align:center;c
       <a href="support.html" style="color:#fff;font-weight:500;">Support</a>
     </nav>
     <div class="nav-actions">
+      <button id="navToggle" class="hamburger">☰</button>
       <input id="searchInput" type="text" placeholder="Search products..." style="padding:6px 10px;border-radius:12px;border:none;outline:none;width:180px;">
       <button class="cart" id="cartBtn">🛒 Cart <span class="cart__badge" id="cartCount">0</span></button>
       <button class="btn" id="authBtn" style="background:#fff;color:var(--primary);padding:8px 14px;font-weight:500;">Login</button>
     </div>
   </div>
 </header>
+
+<!-- MOBILE MENU -->
+<nav id="mobileMenu" class="mobile-menu">
+  <div class="container">
+    <a href="index.html">Home</a>
+    <a href="products.html">Products</a>
+    <a href="orders.html">Orders</a>
+    <a href="support.html">Support</a>
+  </div>
+  <div class="container" style="padding:10px 20px;">
+    <input id="mSearchInput" type="text" placeholder="Search products..." style="width:100%;padding:10px 12px;border-radius:12px;border:none;outline:none;">
+  </div>
+  <div class="container" style="padding:0 20px 14px;">
+    <button class="cart" onclick="openCart()">🛒 Cart <span class="cart__badge" id="mCartCount">0</span></button>
+  </div>
+</nav>
 
 <!-- PAGE HEADER -->
 <section class="container" style="padding:40px 0;text-align:center;">
@@ -105,7 +132,7 @@ footer .bottom{border-top:1px solid #ffffff22;padding:12px 0;text-align:center;c
   <div style="flex:1;overflow-y:auto;padding:20px;" id="cartItems"></div>
   <div style="padding:20px;border-top:1px solid #e2e8f0;">
     <div class="row" style="margin-bottom:12px;"><b>Total:</b> <span id="cartTotal">₹0</span></div>
-    <button class="btn" style="width:100%;" onclick="checkout()">Checkout</button>
+    <button class="btn" style="width:100%;" onclick="goToCheckout()">Checkout</button>
   </div>
 </div>
 
@@ -166,6 +193,17 @@ function updateBadge(){cartCountEl.textContent=getCart().reduce((a,i)=>a+(i.qty|
 function openCart(){cartSidebar.style.right='0';}
 function closeCart(){cartSidebar.style.right='-400px';}
 
+// responsive: widen sidebar on small screens
+function adjustSidebarForViewport(){
+  if(window.innerWidth<=600){
+    cartSidebar.style.width='100vw';
+  }else{
+    cartSidebar.style.width='360px';
+  }
+}
+window.addEventListener('resize', adjustSidebarForViewport);
+adjustSidebarForViewport();
+
 function renderCart(){
   const cart=getCart();
   cartItemsEl.innerHTML=''; let total=0;
@@ -186,6 +224,7 @@ function renderCart(){
   });
   cartTotalEl.textContent='₹'+total.toFixed(2);
   updateBadge();
+  const mCount=document.getElementById('mCartCount'); if(mCount) mCount.textContent=cartCountEl.textContent;
 }
 
 async function syncBackendCart(){
@@ -255,21 +294,10 @@ async function removeItem(idx, fromChange=false){
 }
 
 /* === CHECKOUT === */
-function checkout(){
-  if(!token || !userId){
-    toast("Login required");
-    location.href="login.html";
-    return;
-  }
-
-  const cart = getCart(); 
-  if(cart.length === 0){
-    toast("Cart empty 🛒");
-    return;
-  }
-
-  // ✅ just redirect, no order placement here
-  window.location.href = "checkout.html";
+function goToCheckout(){
+  if(!token || !userId){ toast('Login required'); location.href='login.html'; return; }
+  const cart=getCart(); if(cart.length===0){ toast('Cart empty 🛒'); return; }
+  location.href='checkout.html';
 }
 
 
@@ -398,6 +426,10 @@ syncBackendCart();
   // --- Search Bar Handler (common across all pages) ---
   (function(){
     const searchInput = document.getElementById('searchInput');
+    const mSearchInput = document.getElementById('mSearchInput');
+    const toggle = document.getElementById('navToggle');
+    const mobile = document.getElementById('mobileMenu');
+    toggle?.addEventListener('click', ()=> mobile?.classList.toggle('open'));
     if(searchInput){
       searchInput.addEventListener('keydown', (e)=>{
         if(e.key === 'Enter'){
@@ -411,9 +443,16 @@ syncBackendCart();
         }
       });
     }
+    mSearchInput?.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){
+        const q=encodeURIComponent(mSearchInput.value.trim());
+        location.href = q? `products.html?q=${q}` : 'products.html';
+      }
+    });
   })();
 </script>
 
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
 </body>
 </html>

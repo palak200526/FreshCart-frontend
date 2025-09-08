@@ -26,6 +26,14 @@
     .nav-links{display:flex;gap:18px}
     .nav-links a{color:#fff;font-weight:500}
     .nav-actions{display:flex;align-items:center;gap:14px}
+    .hamburger{display:none;background:#ffffff22;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:8px 10px}
+    @media(max-width:900px){
+      .nav-links{display:none}
+      .hamburger{display:inline-flex}
+    }
+    .mobile-menu{display:none;background:linear-gradient(180deg,#0ca26b,#0a8c5c)}
+    .mobile-menu.open{display:block}
+    .mobile-menu a{display:block;color:#fff;padding:14px 20px;border-top:1px solid #ffffff22;text-decoration:none}
     .cart{position:relative;color:#0f172a;background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;cursor:pointer}
     .cart__badge{position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-weight:700;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;border:2px solid #fff}
 
@@ -66,12 +74,23 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="nav-actions">
+      <button id="navToggle" class="hamburger">☰</button>
       <div class="cart" id="cartBtn">
         🛒 Cart <span class="cart__badge" id="cartCount">0</span>
       </div>
     </div>
   </div>
 </header>
+
+<!-- MOBILE MENU -->
+<nav id="mobileMenu" class="mobile-menu">
+  <div class="container">
+    <a href="index.html">Home</a>
+    <a href="products.html">Products</a>
+    <a href="orders.html">Orders</a>
+    <a href="support.html">Support</a>
+  </div>
+</nav>
 
 <!-- CHECKOUT CONTENT -->
 <section class="checkout-section container">
@@ -257,51 +276,129 @@ placeOrderBtn.addEventListener('click', async (e)=>{
     const data=await res.json();
     console.log("Order placed:",data);
 
-    // clear cart
-    localStorage.removeItem(CART_KEY);
-    renderSummary();
-    updateBadge();
+    // If COD, show success directly; else launch Razorpay
+    if(paymentMethod === 'cod'){
+      // clear cart
+      localStorage.removeItem(CART_KEY);
+      renderSummary();
+      updateBadge();
 
-    // fill modal with items
-    const modalItemsEl=document.getElementById('modalItems');
-    const modalTotalEl=document.getElementById('modalTotal');
-    modalItemsEl.innerHTML='';
-    let modalTotal=0;
-    data.items.forEach(i=>{
-      const line=`<div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                    <span>${i.product?.name || "Item"} × ${i.quantity}</span>
-                    <span>₹${(i.price*i.quantity).toFixed(2)}</span>
-                  </div>`;
-      modalItemsEl.innerHTML+=line;
-      modalTotal+=i.price*i.quantity;
-    });
-    modalTotalEl.textContent='₹'+modalTotal.toFixed(2);
+      // fill modal with items
+      const modalItemsEl=document.getElementById('modalItems');
+      const modalTotalEl=document.getElementById('modalTotal');
+      modalItemsEl.innerHTML='';
+      let modalTotal=0;
+      data.items.forEach(i=>{
+        const line=`<div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                      <span>${i.product?.name || "Item"} × ${i.quantity}</span>
+                      <span>₹${(i.price*i.quantity).toFixed(2)}</span>
+                    </div>`;
+        modalItemsEl.innerHTML+=line;
+        modalTotal+=i.price*i.quantity;
+      });
+      modalTotalEl.textContent='₹'+modalTotal.toFixed(2);
 
-    // show success modal
-    orderModal.style.visibility='visible';
-    orderModal.style.opacity='1';
+      // show success modal
+      orderModal.style.visibility='visible';
+      orderModal.style.opacity='1';
 
-    // Poll backend up to ~12s for delivery partner assignment
-    const modalPartnerEl=document.getElementById('modalPartner');
-    let attempts=0; const maxAttempts=6; // 6 * 2s = 12s
-    const poll = async () => {
-      try{
-        const r = await fetch(`https://freshcart-backend-4c2i.onrender.com/api/orders/${userId}`);
-        if(r.ok){
-          const orders = await r.json();
-          const latest = (orders||[]).find(o=>o._id===data._id);
-          if(latest && latest.deliveryPartner){
-            modalPartnerEl.textContent = `${latest.deliveryPartner} (Assigned)`;
-            clearInterval(timer);
+      // Poll backend up to ~12s for delivery partner assignment
+      const modalPartnerEl=document.getElementById('modalPartner');
+      let attempts=0; const maxAttempts=6; // 6 * 2s = 12s
+      const poll = async () => {
+        try{
+          const r = await fetch(`https://freshcart-backend-4c2i.onrender.com/api/orders/${userId}`);
+          if(r.ok){
+            const orders = await r.json();
+            const latest = (orders||[]).find(o=>o._id===data._id);
+            if(latest && latest.deliveryPartner){
+              modalPartnerEl.textContent = `${latest.deliveryPartner} (Assigned)`;
+              clearInterval(timer);
+            }
           }
+        }catch{}
+        attempts++;
+        if(attempts>=maxAttempts){ clearInterval(timer); }
+      };
+      const timer = setInterval(poll, 2000);
+      setTimeout(poll, 800);
+    } else {
+      // Online payment: init Razorpay
+      try{
+        const rzpOrderRes = await fetch(`https://freshcart-backend-4c2i.onrender.com/api/orders/razorpay/${data._id}`,{
+          method:'POST',
+          headers:{ 'Authorization': token ? `Bearer ${token}` : '' }
+        });
+        if(!rzpOrderRes.ok){
+          const txt = await rzpOrderRes.text().catch(()=> '');
+          console.error('Razorpay order failed:', txt);
+          toast('Payment init failed!');
+          return;
         }
-      }catch{}
-      attempts++;
-      if(attempts>=maxAttempts){ clearInterval(timer); }
-    };
-    const timer = setInterval(poll, 2000);
-    // fire first attempt quickly
-    setTimeout(poll, 800);
+        const { razorpayOrder, key } = await rzpOrderRes.json();
+        if(!key){ toast('Payment not configured.'); return; }
+        if(typeof window.Razorpay==='undefined'){ toast('Payment SDK failed to load.'); return; }
+
+        const options = {
+          key,
+          amount: razorpayOrder.amount,
+          currency: razorpayOrder.currency || 'INR',
+          name: 'FreshCart',
+          description: 'Order Payment',
+          order_id: razorpayOrder.id,
+          handler: async function(response){
+            try{
+              const verifyRes = await fetch(`https://freshcart-backend-4c2i.onrender.com/api/orders/verify/${data._id}`,{
+                method:'POST',
+                headers:{'Content-Type':'application/json','Authorization': token ? `Bearer ${token}` : ''},
+                body: JSON.stringify({
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_signature: response.razorpay_signature
+                })
+              });
+              const result = await verifyRes.json().catch(()=>({success:false}));
+              if(result.success){
+                toast('Payment Successful! 🎉');
+                // clear cart
+                localStorage.removeItem(CART_KEY);
+                renderSummary();
+                updateBadge();
+
+                // show modal like COD branch
+                const modalItemsEl=document.getElementById('modalItems');
+                const modalTotalEl=document.getElementById('modalTotal');
+                modalItemsEl.innerHTML='';
+                let modalTotal=0;
+                (data.items||[]).forEach(i=>{
+                  const line=`<div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                                <span>${i.product?.name || "Item"} × ${i.quantity}</span>
+                                <span>₹${(i.price*i.quantity).toFixed(2)}</span>
+                              </div>`;
+                  modalItemsEl.innerHTML+=line;
+                  modalTotal+=i.price*i.quantity;
+                });
+                modalTotalEl.textContent='₹'+modalTotal.toFixed(2);
+                orderModal.style.visibility='visible';
+                orderModal.style.opacity='1';
+              } else {
+                console.error('Payment verify failed:', result);
+                toast('Payment verification failed!');
+              }
+            }catch(err){
+              console.error('Verify error', err);
+              toast('Payment verification error');
+            }
+          },
+          prefill: { name, email: 'john@example.com', contact: phone },
+          theme: { color: '#10b981' }
+        };
+        new Razorpay(options).open();
+      }catch(err){
+        console.error('Payment init error', err);
+        toast('Payment failed, try again!');
+      }
+    }
 
   }catch(err){
     console.error("Order error:",err);
@@ -315,6 +412,13 @@ closeModalBtn.addEventListener('click',()=>{
   orderModal.style.visibility='hidden';
   window.location.href='index.html';
 });
+
+// Navbar toggle
+(()=>{
+  const toggle = document.getElementById('navToggle');
+  const mobile = document.getElementById('mobileMenu');
+  toggle?.addEventListener('click', ()=> mobile?.classList.toggle('open'));
+})();
 </script>
 
 <script>
@@ -336,6 +440,9 @@ closeModalBtn.addEventListener('click',()=>{
     }
   })();
 </script>
+
+<!-- Razorpay Checkout SDK -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
 
 </body>

@@ -20,6 +20,14 @@
     .nav-links{display:flex;gap:18px}
     .nav-links a{color:#fff;font-weight:500}
     .nav-actions{display:flex;align-items:center;gap:14px}
+    .hamburger{display:none;background:#ffffff22;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:8px 10px}
+    @media (max-width: 900px){
+      .nav-links{display:none}
+      .hamburger{display:inline-flex}
+    }
+    .mobile-menu{display:none;background:linear-gradient(180deg,#0ca26b,#0a8c5c)}
+    .mobile-menu.open{display:block}
+    .mobile-menu a{display:block;color:#fff;padding:14px 20px;border-top:1px solid #ffffff22;text-decoration:none}
     .cart{position:relative;color:#0f172a;background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;cursor:pointer}
     .cart__badge{position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-weight:700;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;border:2px solid #fff}
 
@@ -54,12 +62,25 @@
         <a href="support.html">Support</a>
       </nav>
       <div class="nav-actions">
+        <button id="navToggle" class="hamburger">☰</button>
         <input id="searchInput" type="text" placeholder="Search products..." style="padding:6px 10px;border-radius:12px;border:none;outline:none;width:180px;">
         <button class="cart" id="cartBtn">🛒 Cart <span class="cart__badge" id="cartCount">0</span></button>
         <button class="btn" id="authBtn" style="background:#fff;color:#0f172a">Login</button>
       </div>
     </div>
   </header>
+
+  <nav id="mobileMenu" class="mobile-menu">
+    <div class="container">
+      <a href="index.html">Home</a>
+      <a href="products.html">Products</a>
+      <a href="orders.html">Orders</a>
+      <a href="support.html">Support</a>
+    </div>
+    <div class="container" style="padding:10px 20px;">
+      <input id="mSearchInput" type="text" placeholder="Search products..." style="width:100%;padding:10px 12px;border-radius:12px;border:none;outline:none;">
+    </div>
+  </nav>
 
   <section class="container" style="padding:30px 0">
     <h1>Help & Support</h1>
@@ -139,6 +160,10 @@
     const userId = localStorage.getItem('userId');
     const authBtn = document.getElementById('authBtn');
     const searchInput = document.getElementById('searchInput');
+    const mSearchInput = document.getElementById('mSearchInput');
+    const toggle = document.getElementById('navToggle');
+    const mobile = document.getElementById('mobileMenu');
+    toggle?.addEventListener('click', ()=> mobile?.classList.toggle('open'));
     const cartBtn = document.getElementById('cartBtn');
     const cartCountEl = document.getElementById('cartCount');
     const chatLog = document.getElementById('chatLog');
@@ -158,6 +183,12 @@
     searchInput?.addEventListener('keydown', (e)=>{
       if(e.key==='Enter'){
         const q = encodeURIComponent(searchInput.value.trim());
+        location.href = q ? `products.html?q=${q}` : 'products.html';
+      }
+    });
+    mSearchInput?.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){
+        const q = encodeURIComponent(mSearchInput.value.trim());
         location.href = q ? `products.html?q=${q}` : 'products.html';
       }
     });

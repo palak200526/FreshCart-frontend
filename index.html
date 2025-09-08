@@ -144,6 +144,7 @@
 
       <!-- Right Actions: Search, Cart, User -->
       <div class="nav-actions" style="display:flex;align-items:center;gap:14px;">
+        <button id="navToggle" class="hamburger">☰</button>
         <!-- Search Bar -->
         <input id="searchInput" type="text" placeholder="Search products..." style="padding:6px 10px;border-radius:12px;border:none;outline:none;width:180px;">
 
@@ -157,6 +158,19 @@
       </div>
     </div>
   </header>
+
+  <!-- MOBILE MENU -->
+  <nav id="mobileMenu" class="mobile-menu">
+    <div class="container">
+      <a href="index.html">Home</a>
+      <a href="products.html">Products</a>
+      <a href="orders.html">Orders</a>
+      <a href="support.html">Support</a>
+    </div>
+    <div class="container" style="padding:10px 20px;">
+      <input id="mSearchInput" type="text" placeholder="Search products..." style="width:100%;padding:10px 12px;border-radius:12px;border:none;outline:none;">
+    </div>
+  </nav>
 
   <!-- HERO -->
   <section id="hero" class="hero" aria-label="Freshness Hero">
@@ -720,6 +734,10 @@ checkoutBtn.addEventListener("click", ()=>{
   // --- Search Bar Handler (common across all pages) ---
   (function(){
     const searchInput = document.getElementById('searchInput');
+    const mSearchInput = document.getElementById('mSearchInput');
+    const toggle = document.getElementById('navToggle');
+    const mobile = document.getElementById('mobileMenu');
+    toggle?.addEventListener('click', ()=> mobile?.classList.toggle('open'));
     if(searchInput){
       searchInput.addEventListener('keydown', (e)=>{
         if(e.key === 'Enter'){
@@ -733,8 +751,14 @@ checkoutBtn.addEventListener("click", ()=>{
         }
       });
     }
+    mSearchInput?.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){
+        const q = encodeURIComponent(mSearchInput.value.trim());
+        location.href = q ? `products.html?q=${q}` : 'products.html';
+      }
+    });
   })();
 </script>
-
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </body>
 </html>

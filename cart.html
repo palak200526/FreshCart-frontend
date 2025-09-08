@@ -37,6 +37,14 @@
     .nav-links{display:flex;gap:18px}
     .nav-links a{color:#fff;font-weight:500}
     .nav-actions{display:flex;align-items:center;gap:14px}
+    .hamburger{display:none;background:#ffffff22;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:8px 10px}
+    @media (max-width:900px){
+      .nav-links{display:none}
+      .hamburger{display:inline-flex}
+    }
+    .mobile-menu{display:none;background:linear-gradient(180deg,#0ca26b,#0a8c5c)}
+    .mobile-menu.open{display:block}
+    .mobile-menu a{display:block;color:#fff;padding:14px 20px;border-top:1px solid #ffffff22;text-decoration:none}
     .cart{position:relative;color:#0f172a;background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;cursor:pointer}
     .cart__badge{position:absolute;top:-8px;right:-8px;background:#ef4444;color:#fff;font-weight:700;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;border:2px solid #fff}
 
@@ -80,12 +88,23 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="nav-actions">
+      <button id="navToggle" class="hamburger">☰</button>
       <div class="cart" id="cartBtn">
         🛒 Cart <span class="cart__badge" id="cartCount">0</span>
       </div>
     </div>
   </div>
 </header>
+
+<!-- MOBILE MENU -->
+<nav id="mobileMenu" class="mobile-menu">
+  <div class="container">
+    <a href="index.html">Home</a>
+    <a href="products.html">Products</a>
+    <a href="orders.html">Orders</a>
+    <a href="support.html">Support</a>
+  </div>
+</nav>
 
 <!-- CART CONTENT -->
 <section class="cart-section container">
@@ -255,6 +274,15 @@ function updateBadge(){
 }
 
 renderCart();
+</script>
+
+<script>
+// Navbar toggle
+(()=>{
+  const toggle = document.getElementById('navToggle');
+  const mobile = document.getElementById('mobileMenu');
+  toggle?.addEventListener('click', ()=> mobile?.classList.toggle('open'));
+})();
 </script>
 
 <script>
